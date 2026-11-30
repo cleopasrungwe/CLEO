@@ -790,3 +790,111 @@ def test_chat_does_not_save_duplicate_memories(test_database):
 
     # Explicit memory requests should not call the AI provider
     assert len(AI_REQUESTS) == 0
+
+def test_update_memory_endpoint(test_database):
+    from app.services.memory.service import save_memory
+
+    db = test_database()
+
+    try:
+        memory = save_memory(
+            db=db,
+            category="personal",
+            content="I like Java.",
+        )
+
+        memory_id = memory.id
+
+    finally:
+        db.close()
+
+    response = client.put(
+        f"/memories/{memory_id}",
+        json={
+            "content": "I like Python."
+        },
+    )
+
+    assert response.status_code == 200
+
+    response_data = response.json()
+
+    assert response_data["assistant"] == "CLEO"
+    assert response_data["message"] == (
+        "Memory updated successfully."
+    )
+    assert response_data["memory_id"] == memory_id
+    assert response_data["content"] == "I like Python."
+
+    # Verify the updated memory
+    memories_response = client.get("/memories")
+
+    assert memories_response.status_code == 200
+    assert memories_response.json()[0]["content"] == (
+        "I like Python."
+    )
+
+def test_update_nonexistent_memory_endpoint():
+    response = client.put(
+        "/memories/99999",
+        json={
+            "content": "I like Python."
+        },
+    )
+
+    assert response.status_code == 404
+
+    assert response.json()["detail"] == (
+        "Memory not found."
+    )
+
+def test_update_memory_endpoint_prevents_duplicates(test_database):
+    from app.services.memory.service import save_memory
+
+    db = test_database()
+
+    try:
+        first_memory = save_memory(
+            db=db,
+            category="personal",
+            content="I like Python.",
+        )
+
+        second_memory = save_memory(
+            db=db,
+            category="personal",
+            content="I like Java.",
+        )
+
+        second_memory_id = second_memory.id
+
+    finally:
+        db.close()
+
+    response = client.put(
+        f"/memories/{second_memory_id}",
+        json={
+            "content": "I like Python."
+        },
+    )
+
+    assert response.status_code == 409
+
+    assert response.json()["detail"] == (
+        "Another memory with this content already exists in this category."
+    )
+
+    # Verify the original memories remain unchanged
+    memories_response = client.get("/memories")
+
+    memories = memories_response.json()
+
+    assert len(memories) == 2
+    assert any(
+        memory["content"] == "I like Python."
+        for memory in memories
+    )
+    assert any(
+        memory["content"] == "I like Java."
+        for memory in memories
+    )

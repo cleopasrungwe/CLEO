@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.models import Memory
 
 
+
 def save_memory(
     db: Session,
     category: str,
@@ -98,5 +99,53 @@ def delete_memory(
 
     db.delete(memory)
     db.commit()
+
+    return True
+
+def update_memory(
+    db: Session,
+    memory_id: int,
+    content: str,
+) -> bool:
+    """Update an existing memory without creating duplicates."""
+
+    memory = (
+        db.query(Memory)
+        .filter(Memory.id == memory_id)
+        .first()
+    )
+
+    if memory is None:
+        return False
+
+    normalized_content = " ".join(content.strip().split())
+
+    if not normalized_content:
+        return False
+
+    # Check whether another memory already has this content
+    existing_memories = (
+        db.query(Memory)
+        .filter(
+            Memory.category == memory.category,
+            Memory.id != memory_id,
+        )
+        .all()
+    )
+
+    for existing_memory in existing_memories:
+        existing_content = " ".join(
+            existing_memory.content.strip().split()
+        )
+
+        if existing_content.casefold() == (
+            normalized_content.casefold()
+        ):
+            return False
+
+    memory.content = normalized_content
+
+    db.commit()
+    db.refresh(memory)
 
     return True

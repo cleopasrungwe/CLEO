@@ -24,6 +24,7 @@ from app.services.memory.service import (
     save_memory,
     get_all_memories,
     delete_memory,
+    update_memory,
 )
 
 
@@ -199,6 +200,19 @@ class MemoryResponse(BaseModel):
     content: str
     created_at: datetime
     updated_at: datetime
+
+class MemoryUpdateRequest(BaseModel):
+    content: str = Field(..., min_length=1)
+
+    @field_validator("content")
+    @classmethod
+    def validate_content(cls, value: str) -> str:
+        value = value.strip()
+
+        if not value:
+            raise ValueError("Memory content cannot be empty.")
+
+        return value
 
 # Chat endpoint
 @app.post(
@@ -481,6 +495,47 @@ async def list_memories(
     memories = get_all_memories(db)
 
     return memories
+
+
+# Update a saved memory
+@app.put("/memories/{memory_id}")
+async def edit_memory(
+    memory_id: int,
+    request: MemoryUpdateRequest,
+    db: Session = Depends(get_db),
+):
+    # Check whether the memory exists
+    memory = (
+        db.query(Memory)
+        .filter(Memory.id == memory_id)
+        .first()
+    )
+
+    if memory is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Memory not found.",
+        )
+
+    updated = update_memory(
+        db=db,
+        memory_id=memory_id,
+        content=request.content,
+    )
+
+    if not updated:
+        raise HTTPException(
+            status_code=409,
+            detail="Another memory with this content already exists in this category.",
+        )
+
+    return {
+        "assistant": "CLEO",
+        "message": "Memory updated successfully.",
+        "memory_id": memory_id,
+        "content": request.content,
+    }
+
 
 # Delete a saved memory
 @app.delete("/memories/{memory_id}")
