@@ -722,3 +722,71 @@ def test_delete_nonexistent_memory_endpoint():
     assert response.json()["detail"] == (
         "Memory not found."
     )
+
+def test_chat_does_not_save_duplicate_memories(test_database):
+    AI_REQUESTS.clear()
+
+    first_response = client.post(
+        "/chat",
+        json={
+            "message": "Remember that I like Python."
+        },
+    )
+
+    second_response = client.post(
+        "/chat",
+        json={
+            "message": "Remember that I like Python."
+        },
+    )
+
+    assert first_response.status_code == 200
+    assert second_response.status_code == 200
+
+    db = test_database()
+
+    try:
+        memories = db.query(Memory).all()
+
+        assert len(memories) == 1
+        assert memories[0].content == "I like Python"
+
+    finally:
+        db.close()
+
+    # Explicit memory requests should not call the AI provider
+    assert len(AI_REQUESTS) == 0
+
+def test_chat_does_not_save_duplicate_memories(test_database):
+    AI_REQUESTS.clear()
+
+    first_response = client.post(
+        "/chat",
+        json={
+            "message": "Remember that I like Python."
+        },
+    )
+
+    second_response = client.post(
+        "/chat",
+        json={
+            "message": "Remember that I like Python."
+        },
+    )
+
+    assert first_response.status_code == 200
+    assert second_response.status_code == 200
+
+    db = test_database()
+
+    try:
+        memories = db.query(Memory).all()
+
+        assert len(memories) == 1
+        assert memories[0].content == "I like Python"
+
+    finally:
+        db.close()
+
+    # Explicit memory requests should not call the AI provider
+    assert len(AI_REQUESTS) == 0

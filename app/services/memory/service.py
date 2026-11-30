@@ -12,11 +12,34 @@ def save_memory(
     category: str,
     content: str,
 ) -> Memory:
-    """Save a new user memory."""
+    """Save a memory unless an identical one already exists."""
 
+    normalized_category = category.strip().lower()
+    normalized_content = " ".join(content.strip().split())
+
+    # Check for an existing memory in the same category
+    existing_memories = (
+        db.query(Memory)
+        .filter(
+            Memory.category == normalized_category,
+        )
+        .all()
+    )
+
+    for memory in existing_memories:
+        existing_content = " ".join(
+            memory.content.strip().split()
+        )
+
+        if existing_content.casefold() == (
+            normalized_content.casefold()
+        ):
+            return memory
+
+    # Create a new memory if no duplicate exists
     memory = Memory(
-        category=category.strip().lower(),
-        content=content.strip(),
+        category=normalized_category,
+        content=normalized_content,
     )
 
     db.add(memory)

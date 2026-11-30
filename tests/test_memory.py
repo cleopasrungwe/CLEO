@@ -113,3 +113,76 @@ def test_ignore_questions_about_memory():
     )
 
     assert result is None
+
+def test_save_memory_prevents_duplicates(test_database):
+    db = test_database()
+
+    try:
+        first_memory = save_memory(
+            db=db,
+            category="personal",
+            content="I like Python.",
+        )
+
+        second_memory = save_memory(
+            db=db,
+            category="personal",
+            content="I like Python.",
+        )
+
+        memories = get_all_memories(db)
+
+        assert first_memory.id == second_memory.id
+        assert len(memories) == 1
+
+    finally:
+        db.close()
+
+
+def test_save_memory_normalizes_duplicates(test_database):
+    db = test_database()
+
+    try:
+        first_memory = save_memory(
+            db=db,
+            category=" PERSONAL ",
+            content="I like Python.",
+        )
+
+        second_memory = save_memory(
+            db=db,
+            category="personal",
+            content="  I   LIKE   Python.  ",
+        )
+
+        memories = get_all_memories(db)
+
+        assert first_memory.id == second_memory.id
+        assert len(memories) == 1
+
+    finally:
+        db.close()
+
+
+def test_save_memory_allows_different_categories(test_database):
+    db = test_database()
+
+    try:
+        save_memory(
+            db=db,
+            category="personal",
+            content="I like Python.",
+        )
+
+        save_memory(
+            db=db,
+            category="education",
+            content="I like Python.",
+        )
+
+        memories = get_all_memories(db)
+
+        assert len(memories) == 2
+
+    finally:
+        db.close()
